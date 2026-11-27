@@ -1,6 +1,7 @@
 import inspect
 import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from celery import Task
@@ -10,7 +11,12 @@ from celery.exceptions import Retry as celery_Retry
 from flask import g
 from freezegun import freeze_time
 
-from notifications_utils.celery import NotifyCelery, celery_task_cpu_time_histogram, duration_histogram
+from notifications_utils.celery import (
+    NotifyCelery,
+    celery_task_cpu_time_histogram,
+    duration_histogram,
+    missed_eta_by_histogram,
+)
 from notifications_utils.testing.comparisons import AnySupersetOf, RestrictedAny
 
 
@@ -50,23 +56,73 @@ def celery_task_retrying(notify_celery):
 
 @pytest.fixture
 def async_task(celery_task):
-    celery_task.push_request(called_directly=False, delivery_info={"routing_key": "test-queue"}, id=1234)
+    celery_task.push_request(
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+        eta=(datetime.now(UTC) - timedelta(seconds=1)).isoformat(),
+    )
     yield celery_task
     celery_task.pop_request()
 
 
 @pytest.fixture
 def async_task_early_debug(celery_task_early_debug):
-    celery_task_early_debug.push_request(called_directly=False, delivery_info={"routing_key": "test-queue"}, id=1234)
+    celery_task_early_debug.push_request(
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+        eta=(datetime.now(UTC) - timedelta(seconds=1)).isoformat(),
+    )
     yield celery_task_early_debug
     celery_task_early_debug.pop_request()
+
+
+@pytest.fixture
+def async_task_no_eta(celery_task):
+    celery_task.push_request(
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+    )
+    yield celery_task
+    celery_task.pop_request()
+
+
+@pytest.fixture
+def async_task_unparseable_eta(celery_task):
+    celery_task.push_request(
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+        eta="bananas",
+    )
+    yield celery_task
+    celery_task.pop_request()
+
+
+@pytest.fixture
+def async_task_naive_eta(celery_task):
+    celery_task.push_request(
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+        eta=(datetime.utcnow() - timedelta(seconds=1)).isoformat(),
+    )
+    yield celery_task
+    celery_task.pop_request()
 
 
 @pytest.fixture
 def request_id_task(celery_task):
     # Note that each header is a direct attribute of the
     # task context (aka "request").
-    celery_task.push_request(called_directly=False, notify_request_id="1234", id=1234)
+    celery_task.push_request(
+        called_directly=False,
+        notify_request_id="1234",
+        id=1234,
+        eta=(datetime.now(UTC) - timedelta(seconds=1)).isoformat(),
+    )
     yield celery_task
     celery_task.pop_request()
 
@@ -88,6 +144,7 @@ def no_message_group_id_retrying_task(celery_task_retrying):
 def test_success_should_log_and_record_timing(async_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.INFO):
         async_task()
@@ -115,6 +172,15 @@ def test_success_should_log_and_record_timing(async_task, caplog, mocker):
             },
         )
     ]
+    assert missed_eta_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: 1 <= x < 2),
+            {
+                "celery.task.name": async_task.name,
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
 
     assert f"Celery task {async_task.name} (queue: test-queue) started" in caplog.messages
     assert f"Celery task {async_task.name} (queue: test-queue) took 5.0000" in caplog.messages
@@ -123,6 +189,7 @@ def test_success_should_log_and_record_timing(async_task, caplog, mocker):
 def test_success_no_early_log(async_task_early_debug, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.INFO):
         async_task_early_debug()
@@ -150,14 +217,144 @@ def test_success_no_early_log(async_task_early_debug, caplog, mocker):
             },
         )
     ]
+    assert missed_eta_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: 1 <= x < 2),
+            {
+                "celery.task.name": async_task_early_debug.name,
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
 
     assert f"Celery task {async_task_early_debug.name} (queue: test-queue) started" not in caplog.messages
     assert f"Celery task {async_task_early_debug.name} (queue: test-queue) took 5.0000" in caplog.messages
 
 
+def test_success_no_eta(async_task_no_eta, caplog, mocker):
+    duration_record_mock = mocker.patch.object(duration_histogram, "record")
+    cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
+
+    with freeze_time() as frozen, caplog.at_level(logging.INFO):
+        async_task_no_eta()
+        frozen.tick(5)
+
+        async_task_no_eta.on_success(retval=None, task_id=1234, args=[], kwargs={})
+
+    assert duration_record_mock.mock_calls == [
+        mocker.call(
+            5.0,
+            {
+                "celery.task.name": async_task_no_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert cputime_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: x > 0),
+            {
+                "celery.task.name": async_task_no_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert not missed_eta_record_mock.mock_calls
+
+    assert f"Celery task {async_task_no_eta.name} (queue: test-queue) started" in caplog.messages
+    assert f"Celery task {async_task_no_eta.name} (queue: test-queue) took 5.0000" in caplog.messages
+
+
+def test_success_unparseable_eta(async_task_unparseable_eta, caplog, mocker):
+    duration_record_mock = mocker.patch.object(duration_histogram, "record")
+    cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
+
+    with freeze_time() as frozen, caplog.at_level(logging.INFO):
+        async_task_unparseable_eta()
+        frozen.tick(5)
+
+        async_task_unparseable_eta.on_success(retval=None, task_id=1234, args=[], kwargs={})
+
+    assert duration_record_mock.mock_calls == [
+        mocker.call(
+            5.0,
+            {
+                "celery.task.name": async_task_unparseable_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert cputime_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: x > 0),
+            {
+                "celery.task.name": async_task_unparseable_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert not missed_eta_record_mock.mock_calls
+
+    assert f"Celery task {async_task_unparseable_eta.name} (queue: test-queue) started" in caplog.messages
+    assert f"Celery task {async_task_unparseable_eta.name} (queue: test-queue) took 5.0000" in caplog.messages
+    assert "Failed to parse eta timestamp 'bananas', skipping missed_eta_by metric" in caplog.messages
+
+
+def test_success_naive_eta(async_task_naive_eta, caplog, mocker):
+    duration_record_mock = mocker.patch.object(duration_histogram, "record")
+    cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
+
+    with freeze_time() as frozen, caplog.at_level(logging.INFO):
+        async_task_naive_eta()
+        frozen.tick(5)
+
+        async_task_naive_eta.on_success(retval=None, task_id=1234, args=[], kwargs={})
+
+    assert duration_record_mock.mock_calls == [
+        mocker.call(
+            5.0,
+            {
+                "celery.task.name": async_task_naive_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert cputime_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: x > 0),
+            {
+                "celery.task.name": async_task_naive_eta.name,
+                "celery.task.status": "success",
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+    assert missed_eta_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: 1 <= x < 2),
+            {
+                "celery.task.name": async_task_naive_eta.name,
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
+
+    assert f"Celery task {async_task_naive_eta.name} (queue: test-queue) started" in caplog.messages
+    assert f"Celery task {async_task_naive_eta.name} (queue: test-queue) took 5.0000" in caplog.messages
+
+
 def test_success_queue_when_applied_synchronously(celery_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.INFO):
         celery_task()
@@ -185,6 +382,7 @@ def test_success_queue_when_applied_synchronously(celery_task, caplog, mocker):
             },
         )
     ]
+    assert not missed_eta_record_mock.mock_calls
 
     assert f"Celery task {celery_task.name} (queue: none) started" not in caplog.messages
     assert f"Celery task {celery_task.name} (queue: none) took 5.0000" in caplog.messages
@@ -193,6 +391,7 @@ def test_success_queue_when_applied_synchronously(celery_task, caplog, mocker):
 def test_retry_should_log_and_record_metrics(async_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.WARNING):
         async_task()
@@ -220,6 +419,15 @@ def test_retry_should_log_and_record_metrics(async_task, caplog, mocker):
             },
         )
     ]
+    assert missed_eta_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: 1 <= x < 2),
+            {
+                "celery.task.name": async_task.name,
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
 
     assert f"Celery task {async_task.name} (queue: test-queue) started" not in caplog.messages  # log level too low
     assert f"Celery task {async_task.name} (queue: test-queue) failed for retry after 5.0000" in caplog.messages
@@ -228,6 +436,7 @@ def test_retry_should_log_and_record_metrics(async_task, caplog, mocker):
 def test_retry_queue_when_applied_synchronously(celery_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.WARNING):
         celery_task()
@@ -255,6 +464,7 @@ def test_retry_queue_when_applied_synchronously(celery_task, caplog, mocker):
             },
         )
     ]
+    assert not missed_eta_record_mock.mock_calls
 
     assert f"Celery task {celery_task.name} (queue: none) started" not in caplog.messages  # log level too low
     assert f"Celery task {celery_task.name} (queue: none) failed for retry after 5.0000" in caplog.messages
@@ -263,6 +473,7 @@ def test_retry_queue_when_applied_synchronously(celery_task, caplog, mocker):
 def test_failure_should_log_and_record_metrics(async_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.INFO):
         async_task()
@@ -290,6 +501,15 @@ def test_failure_should_log_and_record_metrics(async_task, caplog, mocker):
             },
         )
     ]
+    assert missed_eta_record_mock.mock_calls == [
+        mocker.call(
+            RestrictedAny(lambda x: 1 <= x < 2),
+            {
+                "celery.task.name": async_task.name,
+                "sqs.queue.name": "test-queue",
+            },
+        )
+    ]
 
     assert f"Celery task {async_task.name} (queue: test-queue) started" in caplog.messages
     assert f"Celery task {async_task.name} (queue: test-queue) failed after 5.0000" in caplog.messages
@@ -298,6 +518,7 @@ def test_failure_should_log_and_record_metrics(async_task, caplog, mocker):
 def test_failure_queue_when_applied_synchronously(celery_task, caplog, mocker):
     duration_record_mock = mocker.patch.object(duration_histogram, "record")
     cputime_record_mock = mocker.patch.object(celery_task_cpu_time_histogram, "record")
+    missed_eta_record_mock = mocker.patch.object(missed_eta_by_histogram, "record")
 
     with freeze_time() as frozen, caplog.at_level(logging.ERROR):
         celery_task()
@@ -324,6 +545,7 @@ def test_failure_queue_when_applied_synchronously(celery_task, caplog, mocker):
             },
         )
     ]
+    assert not missed_eta_record_mock.mock_calls
 
     assert f"Celery task {celery_task.name} (queue: none) started" not in caplog.messages  # log level too low
     assert f"Celery task {celery_task.name} (queue: none) failed after 5.0000" in caplog.messages

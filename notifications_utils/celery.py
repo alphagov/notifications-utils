@@ -1,6 +1,7 @@
 import logging
 import time
 from contextlib import contextmanager, nullcontext
+from datetime import UTC, datetime
 from os import getpid
 from time import thread_time_ns
 from typing import Any
@@ -31,12 +32,35 @@ celery_task_cpu_time_histogram = metrics.get_meter(__name__).create_histogram(
     explicit_bucket_boundaries_advisory=TASK_DURATION_HISTOGRAM_BUCKETS,
 )
 
+MISSED_ETA_BY_HISTOGRAM_BUCKETS = [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    15.0,
+    30.0,
+    60.0,
+    120.0,
+]
+
+missed_eta_by_histogram = metrics.get_meter(__name__).create_histogram(
+    "celery.task.missed_eta_by",
+    unit="s",
+    description=(
+        "For tasks with an ETA set, the amount of time it took for the task to start execution after it became due."
+    ),
+    explicit_bucket_boundaries_advisory=MISSED_ETA_BY_HISTOGRAM_BUCKETS,
+)
+
 
 class NotifyTask(Task):
     abstract = True
     start: float
     start_thread_time_ns: int
     app: "NotifyCelery"
+    missed_eta_by: float | None = None
 
     def __init__(self, *args, **kwargs):
         # custom task-decorator arguments magically get applied as class attributes (!),
@@ -86,13 +110,13 @@ class NotifyTask(Task):
             g.request_id = self.request_id
             yield
 
-    def _record_histogram(self, histogram: metrics.Histogram, value: float, status: str) -> None:
+    def _record_histogram(self, histogram: metrics.Histogram, value: float, status: str | None = None) -> None:
         histogram.record(
             value,
             {
                 "celery.task.name": self.name,
-                "celery.task.status": status,
                 "sqs.queue.name": self.queue_name,
+                **({"celery.task.status": status} if status is not None else {}),
             },
         )
 
@@ -116,6 +140,7 @@ class NotifyTask(Task):
                     "retry_number": self.request.retries,
                     "duration": elapsed_time,
                     "celery_task_cpu_time": elapsed_thread_time,
+                    "missed_eta_by": self.missed_eta_by,
                     # avoid name collision with LogRecord's own `process` attribute
                     "process_": getpid(),
                 },
@@ -145,6 +170,7 @@ class NotifyTask(Task):
                     "retry_number": self.request.retries,
                     "duration": elapsed_time,
                     "celery_task_cpu_time": elapsed_thread_time,
+                    "missed_eta_by": self.missed_eta_by,
                     # avoid name collision with LogRecord's own `process` attribute
                     "process_": getpid(),
                 },
@@ -173,6 +199,7 @@ class NotifyTask(Task):
                     "retry_number": self.request.retries,
                     "duration": elapsed_time,
                     "celery_task_cpu_time": elapsed_thread_time,
+                    "missed_eta_by": self.missed_eta_by,
                     # avoid name collision with LogRecord's own `process` attribute
                     "process_": getpid(),
                 },
@@ -184,6 +211,26 @@ class NotifyTask(Task):
     def __call__(self, *args, **kwargs):
         # ensure task has flask context to access config, logger, etc
         with self.app_context():
+            if self.request.eta is not None:
+                try:
+                    assert isinstance(self.request.eta, str)  # celery-stubs package incorrectly thinks this is an int
+                    eta = datetime.fromisoformat(self.request.eta)
+                except (AssertionError, ValueError):
+                    self.app.flask_app.logger.warning(
+                        "Failed to parse eta timestamp %r, skipping missed_eta_by metric",
+                        self.request.eta,
+                        extra={"eta": self.request.eta},
+                    )
+                else:
+                    if eta.tzinfo is None:
+                        eta = eta.replace(tzinfo=UTC)
+
+                    # max() to clip -ve values to 0 (these would likely be a result of clock skew between
+                    # instances) and round() to discard unnecessary precision and improve compressibility
+                    # of log lines
+                    self.missed_eta_by = round(max((datetime.now(UTC) - eta).total_seconds(), 0), 3)
+                    self._record_histogram(missed_eta_by_histogram, self.missed_eta_by)
+
             self.start = time.monotonic()
             self.start_thread_time_ns = greenlet_thread_time_ns() or thread_time_ns()
 
@@ -201,6 +248,7 @@ class NotifyTask(Task):
                         "retry_number": self.request.retries,
                         # avoid name collision with LogRecord's own `process` attribute
                         "process_": getpid(),
+                        "missed_eta_by": self.missed_eta_by,
                     },
                 )
 
