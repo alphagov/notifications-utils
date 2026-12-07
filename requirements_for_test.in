@@ -7,6 +7,8 @@ filelock~=3.24
 
 html5lib
 mypy
+pytest-retry
+
 boto3-stubs
 celery-types
 types-PyYAML

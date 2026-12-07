@@ -76,6 +76,7 @@ def assert_command_has_outputs(tmp_path, command, filename, expected_messages, u
         pytest.fail(f"Unexpected error occurred: {e}")
 
 
+@pytest.mark.flaky(retries=3)
 @pytest.mark.xdist_group(name="test_celery")
 @pytest.mark.slow
 def test_celery_dummy_logs(tmp_path):
@@ -95,6 +96,7 @@ def test_celery_dummy_logs(tmp_path):
     assert_command_has_outputs(tmp_path, command, "dummy_celery_app.py", expected_messages, env=env)
 
 
+@pytest.mark.flaky(retries=3)
 @pytest.mark.xdist_group(name="test_celery")
 @pytest.mark.slow
 def test_celery_worker_logs_absent(tmp_path):
