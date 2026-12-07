@@ -14,3 +14,9 @@ types-gevent
 types-greenlet
 types-python-dateutil
 types-gunicorn
+
+# Causes `test_celery_dummy_logs` to fail if bumped to 5.4.2
+amqp==5.4.1
+
+# Causes `test_celery_dummy_logs` and `test_celery_worker_logs_absent` to fail if bumped to 4.3.0
+billiard~=4.2.4
