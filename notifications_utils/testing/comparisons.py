@@ -86,6 +86,28 @@ class AnyStringMatching(RestrictedAny):
         return f"{self.__class__.__name__}({self._regex})"
 
 
+class AnyAsStrEq(RestrictedAny):
+    """
+    Instance will appear to "equal" any other object with an equal __str__() representation.
+
+    >>> 1234 == AnyAsStrEq("1234")
+    True
+    >>> "1234" == AnyAsStrEq(1234)
+    True
+    """
+
+    _ref_str: str
+
+    def __init__(self, reference):
+        self._ref_str = str(reference)
+
+    def _condition(self, other) -> bool:
+        return str(other) == self._ref_str
+
+    def __repr__(self):
+        return f"{self.__class__.__name__}({self._ref_str!r})"
+
+
 class ExactIdentity(RestrictedAny):
     """
     Instance will appear to "equal" only to the exact object supplied at construction time.

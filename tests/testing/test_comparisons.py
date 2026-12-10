@@ -1,6 +1,7 @@
 import re
 
 from notifications_utils.testing.comparisons import (
+    AnyAsStrEq,
     AnyInstanceOf,
     AnyStringMatching,
     AnySupersetOf,
@@ -91,6 +92,22 @@ class TestStringMatching:
             "y": pattern_e,
             "z": pattern_f,
         }
+
+
+class TestAnyAsStrEq:
+    def test_any_str_repr_eq(self):
+        assert 1234 == AnyAsStrEq("1234")
+        assert "1234" == AnyAsStrEq(1234)
+        assert None == AnyAsStrEq("None")  # noqa E711
+        assert "None" == AnyAsStrEq(None)
+
+        assert None == AnyAsStrEq(None)  # noqa E711
+        assert 1234 == AnyAsStrEq(1234)
+
+        assert "1234" != AnyAsStrEq(1234.0)
+        assert 1234.0 != AnyAsStrEq("1234")
+        assert "1234.0" != AnyAsStrEq(1234)
+        assert 1234 != AnyAsStrEq("1234.0")
 
 
 class TestExactIdentity:
