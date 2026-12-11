@@ -51,9 +51,7 @@ class TestStringMatching:
     def test_string_matching(self):
         assert {"a": "Metempsychosis", "b": "c"} == {"a": AnyStringMatching(r"m+.+psycho.*", flags=re.I), "b": "c"}
 
-    def test_pattern_caching(self):
-        # not actually testing that it *is* definitely caching, just checking that it's not broken due to attempted
-        # caching
+    def test_pattern_mixtures(self):
         pattern_a = AnyStringMatching(r"transmigration", flags=re.I)
         pattern_b = AnyStringMatching(r"transmigration")
         pattern_c = AnyStringMatching(r"transmigration", flags=re.I)
@@ -92,6 +90,13 @@ class TestStringMatching:
             "y": pattern_e,
             "z": pattern_f,
         }
+
+    def test_coerce_false(self):
+        assert ("abc", 123, None) != ("abc", AnyStringMatching(r"1.*3", coerce=False), None)
+        assert ("abc", 123, None) != ("abc", AnyStringMatching(r"1.*3"), None)
+
+    def test_coerce_true(self):
+        assert ("abc", 123, None) == ("abc", AnyStringMatching(r"1.*3", coerce=True), None)
 
 
 class TestAnyAsStrEq:
