@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 135.3.0
+
+* `testing.comparisons`: add `AnyAsStrEq`
+* `AnyStringMatching`: add `coerce` kwarg to allow matching the string representations of non-str-like objects
+
 ## 135.2.0
 
 * Add `celery.task.missed_eta_by` metric to `NotifyTask` to help diagnose overwhelmed delayed-task celery workers. Also annotate this information onto a celery task's log lines.

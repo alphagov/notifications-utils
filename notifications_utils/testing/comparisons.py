@@ -1,5 +1,4 @@
 import re
-from functools import lru_cache
 from re import Pattern
 from types import MappingProxyType
 
@@ -70,20 +69,50 @@ class AnyStringMatching(RestrictedAny):
     True
     """
 
-    _cached_re_compile = staticmethod(lru_cache(maxsize=32)(re.compile))
+    _coerce: bool
+    _regex: Pattern
 
     def __init__(self, *args, **kwargs):
         """
         Construct an instance which will equal any string matching the supplied regex pattern. Supports all arguments
         recognized by ``re.compile``, alternatively accepts an existing regex pattern object as a single argument.
         """
-        self._regex = (
-            args[0] if len(args) == 1 and isinstance(args[0], Pattern) else self._cached_re_compile(*args, **kwargs)
-        )
-        super().__init__(lambda other: isinstance(other, str | bytes) and bool(self._regex.match(other)))
+        self._coerce = kwargs.pop("coerce", False)
+        self._regex = args[0] if len(args) == 1 and isinstance(args[0], Pattern) else re.compile(*args, **kwargs)
+
+    def _condition(self, other) -> bool:
+        if not isinstance(other, str | bytes):
+            if self._coerce:
+                other = str(other)
+            else:
+                return False
+
+        return bool(self._regex.match(other))
 
     def __repr__(self):
         return f"{self.__class__.__name__}({self._regex})"
+
+
+class AnyAsStrEq(RestrictedAny):
+    """
+    Instance will appear to "equal" any other object with an equal __str__() representation.
+
+    >>> 1234 == AnyAsStrEq("1234")
+    True
+    >>> "1234" == AnyAsStrEq(1234)
+    True
+    """
+
+    _ref_str: str
+
+    def __init__(self, reference):
+        self._ref_str = str(reference)
+
+    def _condition(self, other) -> bool:
+        return str(other) == self._ref_str
+
+    def __repr__(self):
+        return f"{self.__class__.__name__}({self._ref_str!r})"
 
 
 class ExactIdentity(RestrictedAny):
