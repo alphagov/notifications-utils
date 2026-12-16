@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 135.4.0
+
+* add `reject_dot_segments` reusable flask `before_request` hook
+
 ## 135.3.0
 
 * `testing.comparisons`: add `AnyAsStrEq`
