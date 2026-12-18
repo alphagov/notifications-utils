@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 136.0.0
+
+* Removed eventlet support and dependency, along with `gunicorn.eventlet` module.
+* Relax gunicorn upper version constraint.
+
 ## 135.3.0
 
 * `testing.comparisons`: add `AnyAsStrEq`

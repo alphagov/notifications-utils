@@ -6,9 +6,8 @@ from contextlib import nullcontext
 from notifications_utils.logging.formatting import _ns_per_s
 
 
-# eventlet and gevent's own Timeout classes inherit from BaseException
-# instead of Exception, which makes more likely that an attempted catch-all
-# handler will miss it.
+# gevent's own Timeout class inherits from BaseException instead of Exception, which makes it more likely
+# that an attempted catch-all handler will miss it.
 class RequestHandlingTimeout(Exception):
     pass
 
@@ -28,7 +27,7 @@ if "eventlet" in sys.modules:
     import socket
 
     try:
-        from eventlet.patcher import is_monkey_patched
+        from eventlet.patcher import is_monkey_patched  # type: ignore[import-not-found]
     except ImportError:
         pass
     else:
@@ -47,14 +46,9 @@ if "gevent" in sys.modules:
         if socket.socket is _gsocket.socket:
             using_gevent = True
 
-if using_eventlet or using_gevent:
+if using_gevent:
     import greenlet
-
-    # for our simple uses, these two can be used interchangeably
-    if using_eventlet:
-        from eventlet.timeout import Timeout  # type: ignore[assignment]
-    else:
-        from gevent.timeout import Timeout  # type: ignore[assignment]
+    from gevent.timeout import Timeout
 
     class RequestHandlingTimeoutMiddleware:
         """
@@ -264,20 +258,7 @@ else:
     greenlet_thread_time_ns_max_continuous = lambda: None  # noqa
     greenlet_context_switch_count = lambda: None  # noqa
 
-if using_eventlet:
-    import flask
-    from eventlet.hubs import get_hub
-
-    def get_main_greenlets_debug_info() -> dict:
-        info = _get_greenlet_debug_info(get_hub().greenlet, "hub_")
-
-        server_greenlet = getattr(flask.current_app, "_server_greenlet", None)
-        if server_greenlet:
-            info.update(_get_greenlet_debug_info(server_greenlet, "server_"))
-
-        return info
-
-elif using_gevent:
+if using_gevent:
     import flask
     from gevent.hub import get_hub
 
