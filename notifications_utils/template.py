@@ -3,6 +3,7 @@ import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence, Set
 from contextlib import suppress
+from enum import StrEnum, auto
 from functools import lru_cache
 from html import unescape
 from os import path
@@ -632,6 +633,13 @@ class HTMLEmailTemplate(BaseEmailTemplate):
 
 
 class BaseLetterTemplate(Template):
+    class Language(StrEnum):
+        english = auto()
+        welsh = auto()
+
+    LanguageLiteral = Literal[Language.english, Language.welsh]
+    LanguageType = Language | LanguageLiteral
+
     template_type: str = "letter"
     max_page_count: int = LETTER_MAX_PAGE_COUNT
     max_sheet_count: int = LETTER_MAX_PAGE_COUNT // 2
@@ -644,7 +652,7 @@ class BaseLetterTemplate(Template):
     welsh_content: str | None
     admin_base_url: str
     logo_file_name: str | None
-    language: Literal["english", "welsh"]
+    language: Language
     includes_first_page: bool
     _date: datetime.date
 
@@ -657,7 +665,7 @@ class BaseLetterTemplate(Template):
         logo_file_name: str | None = None,
         redact_missing_personalisation: bool = False,
         date: datetime.datetime | None = None,
-        language: Literal["english", "welsh"] = "english",
+        language: LanguageType = Language.english,
         includes_first_page: bool = True,
     ):
         self.contact_block = (contact_block or "").strip()
@@ -669,9 +677,9 @@ class BaseLetterTemplate(Template):
         self.admin_base_url = admin_base_url
         self.logo_file_name = logo_file_name
         self.date = date
-        self.language = language
+        self.language = self.Language(language)
 
-        if language == "welsh":
+        if language == self.Language.welsh:
             self.content = self.welsh_content
             self._subject = self._welsh_subject
 
@@ -817,7 +825,7 @@ class LetterPrintTemplate(LetterPreviewTemplate):
         logo_file_name: str | None = None,
         redact_missing_personalisation: bool = False,
         date: datetime.datetime | None = None,
-        language: Literal["english", "welsh"] = "english",
+        language: BaseLetterTemplate.LanguageType = BaseLetterTemplate.Language.english,
         includes_first_page: bool = True,
     ):
         super().__init__(
