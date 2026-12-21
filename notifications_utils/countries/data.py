@@ -1,5 +1,6 @@
 import json
 import os
+from enum import StrEnum
 from typing import Any, Literal
 
 
@@ -65,26 +66,28 @@ EUROPEAN_ISLANDS = [(synonym, synonym) for synonym in _EUROPEAN_ISLANDS_LIST]
 ROYAL_MAIL_EUROPEAN = _load_data("europe.txt")
 
 
-class Postage:
-    UK: Literal["united-kingdom"] = "united-kingdom"
-    FIRST: Literal["first"] = "first"
-    SECOND: Literal["second"] = "second"
-    ECONOMY: Literal["economy"] = "economy"
-    EUROPE: Literal["europe"] = "europe"
-    REST_OF_WORLD: Literal["rest-of-world"] = "rest-of-world"
+class Postage(StrEnum):
+    UK = "united-kingdom"
+    FIRST = "first"
+    SECOND = "second"
+    ECONOMY = "economy"
+    EUROPE = "europe"
+    REST_OF_WORLD = "rest-of-world"
 
 
-PostageType = Literal[
-    "united-kingdom",
-    "first",
-    "second",
-    "economy",
-    "europe",
-    "rest-of-world",
+PostageLiteral = Literal[
+    Postage.UK,
+    Postage.FIRST,
+    Postage.SECOND,
+    Postage.ECONOMY,
+    Postage.EUROPE,
+    Postage.REST_OF_WORLD,
 ]
 
+PostageType = Postage | PostageLiteral
+
 PostageZoneType = Literal[
-    "united-kingdom",
-    "europe",
-    "rest-of-world",
+    Postage.UK,
+    Postage.EUROPE,
+    Postage.REST_OF_WORLD,
 ]

@@ -94,7 +94,7 @@ def get_royal_mail_working_day_offset_by(date: datetime, *, days: int, postage: 
     Royal mail deliver letters on Monday to Friday, with deliveries also taking place on Saturday
     for First class mail
     """
-    if postage == Postage.FIRST:
+    if Postage(postage) == Postage.FIRST:
         is_work_day = is_royal_mail_working_day_first_class
     else:
         is_work_day = is_royal_mail_working_day_default
@@ -127,7 +127,7 @@ def get_min_and_max_days_in_transit(postage: PostageType) -> tuple[int, int]:
         Postage.ECONOMY: (3, 6),
         Postage.EUROPE: (3, 5),
         Postage.REST_OF_WORLD: (5, 7),
-    }[postage]
+    }[Postage(postage)]
 
 
 def get_earliest_and_latest_delivery(print_day: datetime, postage: PostageType) -> Iterator[datetime]:
