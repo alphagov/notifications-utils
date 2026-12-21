@@ -67,7 +67,6 @@ ROYAL_MAIL_EUROPEAN = _load_data("europe.txt")
 
 
 class Postage(StrEnum):
-    UK = "united-kingdom"
     FIRST = "first"
     SECOND = "second"
     ECONOMY = "economy"
@@ -76,7 +75,6 @@ class Postage(StrEnum):
 
 
 PostageLiteral = Literal[
-    Postage.UK,
     Postage.FIRST,
     Postage.SECOND,
     Postage.ECONOMY,
@@ -89,5 +87,5 @@ PostageType = Postage | PostageLiteral
 
 class PostageZone(StrEnum):
     UK = "united-kingdom"
-    EUROPE = "europe"
-    REST_OF_WORLD = "rest-of-world"
+    EUROPE = Postage.EUROPE
+    REST_OF_WORLD = Postage.REST_OF_WORLD

@@ -1,7 +1,7 @@
 import pytest
 
 from notifications_utils.countries import Country
-from notifications_utils.countries.data import Postage
+from notifications_utils.countries.data import PostageZone
 from notifications_utils.insensitive_dict import InsensitiveDict
 from notifications_utils.recipient_validation.postal_address import (
     PostalAddress,
@@ -476,7 +476,7 @@ def test_crown_dependencies(address, extra_args):
     postal_address = PostalAddress(address, **extra_args)
     assert postal_address.valid
     assert not postal_address.international
-    assert postal_address.postage == "united-kingdom"
+    assert postal_address.postage_zone == "united-kingdom"
     assert postal_address.postcode == "GY1 1GH"
 
 
@@ -507,7 +507,7 @@ def test_address_with_many_countries():
         "France",
     ]
     assert postal_address.country == Country("FR")
-    assert postal_address.postage == "europe"
+    assert postal_address.postage_zone == "europe"
 
 
 @pytest.mark.parametrize(
@@ -566,7 +566,7 @@ def test_normalised(address, expected_normalised, expected_as_single_line):
     (
         (
             "",
-            Postage.UK,
+            PostageZone.UK,
         ),
         (
             """
@@ -574,7 +574,7 @@ def test_normalised(address, expected_normalised, expected_as_single_line):
         City of Town
         SW1A 1AA
         """,
-            Postage.UK,
+            PostageZone.UK,
         ),
         (
             """
@@ -582,26 +582,26 @@ def test_normalised(address, expected_normalised, expected_as_single_line):
         City of Town
         Scotland
         """,
-            Postage.UK,
+            PostageZone.UK,
         ),
         (
             """
         123 Example Straße
         Deutschland
         """,
-            Postage.EUROPE,
+            PostageZone.EUROPE,
         ),
         (
             """
         123 Rue Example
         Côte d'Ivoire
         """,
-            Postage.REST_OF_WORLD,
+            PostageZone.REST_OF_WORLD,
         ),
     ),
 )
 def test_postage(address, expected_postage):
-    assert PostalAddress(address).postage == expected_postage
+    assert PostalAddress(address).postage_zone == expected_postage
 
 
 @pytest.mark.parametrize(
