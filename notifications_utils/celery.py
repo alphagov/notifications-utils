@@ -10,6 +10,7 @@ from celery import Celery, Task
 from celery.app.task import Context
 from celery.backends.base import DisabledBackend
 from celery.canvas import Signature
+from celery.utils.time import get_exponential_backoff_interval
 from flask import Flask, current_app, g, request
 from flask.ctx import has_app_context, has_request_context
 from opentelemetry import metrics
@@ -119,6 +120,30 @@ class NotifyTask(Task):
                 **({"celery.task.status": status} if status is not None else {}),
             },
         )
+
+    def retry_with_backoff(self, **kwargs):
+        """
+        Performs a retry using the same mechanism usually only exposed by celery.app.autoretry, driven
+        by the same `retry_backoff`, `retry_backoff_max`, and `retry_jitter` task options.
+        """
+        if kwargs.get("eta") or kwargs.get("countdown"):
+            raise TypeError("Calling retry_with_backoff makes no sense with eta or countdown arguments")
+
+        if not (retry_backoff := getattr(self, "retry_backoff", None)):
+            raise TypeError("Calling retry_with_backoff makes no sense with retry_backoff unset")
+
+        # defaults matching those used in celery.app.autoretry
+        retry_backoff_max = getattr(self, "retry_backoff_max", 600)
+        retry_jitter = getattr(self, "retry_jitter", True)
+
+        kwargs["countdown"] = get_exponential_backoff_interval(
+            factor=int(max(1.0, retry_backoff)),
+            retries=self.request.retries,
+            maximum=retry_backoff_max,
+            full_jitter=retry_jitter,
+        )
+
+        return self.retry(**kwargs)
 
     def on_success(self, retval, task_id, args, kwargs):
         # enables request id tracing for these logs

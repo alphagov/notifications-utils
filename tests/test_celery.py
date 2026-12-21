@@ -1,6 +1,7 @@
 import inspect
 import logging
 import uuid
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -862,3 +863,166 @@ def test_retrying_automatically_inherits_message_group_id_if_not_throwing(
             AnySupersetOf({"MessageGroupId": "9876", "headers": AnySupersetOf({"notify_message_group_id": "9876"})}),
         ),
     ]
+
+
+@pytest.mark.parametrize(
+    (
+        "retry_count",
+        "max_retries",
+        "retry_backoff",
+        "retry_backoff_max",
+        "retry_jitter",
+        "expected_randrange_arg",
+        "randrange_retval",
+        "expected_countdown",
+    ),
+    (
+        (0, 8, 20, 300, True, 21, 20, 20),
+        (2, 8, 20, 300, True, 81, 111, 111),
+        (7, 8, 20, 300, True, 301, 222, 222),
+        (3, 20, 15, 3000, False, None, None, 120),
+        (1, 20, 200, 200, False, None, None, 200),
+    ),
+)
+@pytest.mark.parametrize("throw", (False, True))
+def test_retry_with_backoff(
+    celery_app,
+    notify_celery,
+    throw,
+    retry_count,
+    max_retries,
+    retry_backoff,
+    retry_backoff_max,
+    retry_jitter,
+    expected_randrange_arg,
+    randrange_retval,
+    expected_countdown,
+    mocker,
+):
+    super_send = mocker.patch("celery.Celery.send_task", autospec=True)
+    mock_randrange = mocker.patch("celery.utils.time.random.randrange", autospec=True, return_value=randrange_retval)
+    celery_app.config["ENABLE_SQS_MESSAGE_GROUP_IDS"] = True
+
+    @notify_celery.task(
+        bind=True,
+        name=uuid.uuid4(),
+        max_retries=max_retries,
+        retry_backoff=retry_backoff,
+        retry_backoff_max=retry_backoff_max,
+        retry_jitter=retry_jitter,
+        base=notify_celery.task_cls,
+    )
+    def example_task(self):
+        self.retry_with_backoff(throw=throw)
+        assert not throw, "Execution shouldn't reach here in throw mode"
+
+    example_task.push_request(
+        retries=retry_count,
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+        notify_message_group_id="9090",
+    )
+
+    try:
+        with pytest.raises(celery_Retry) if throw else nullcontext():
+            example_task()
+    finally:
+        example_task.pop_request()
+
+    assert mock_randrange.mock_calls == (
+        [
+            mocker.call(expected_randrange_arg),
+        ]
+        if expected_randrange_arg is not None
+        else []
+    )
+
+    assert super_send.mock_calls == [
+        (
+            mocker.ANY,
+            AnySupersetOf(
+                {
+                    "countdown": expected_countdown,
+                    "retries": retry_count + 1,
+                    "MessageGroupId": "9090",
+                    "headers": AnySupersetOf({"notify_message_group_id": "9090"}),
+                }
+            ),
+        ),
+    ]
+
+
+@pytest.mark.parametrize("throw", (False, True))
+@pytest.mark.parametrize("kwarg_name", ("countdown", "eta"))
+def test_retry_with_backoff_countdown_bad_arg(
+    celery_app,
+    notify_celery,
+    throw,
+    kwarg_name,
+    mocker,
+):
+    super_send = mocker.patch("celery.Celery.send_task", autospec=True)
+
+    @notify_celery.task(
+        bind=True,
+        name=uuid.uuid4(),
+        max_retries=4,
+        retry_backoff=4,
+        retry_backoff_max=40,
+        retry_jitter=True,
+        base=notify_celery.task_cls,
+    )
+    def example_task(self):
+        self.retry_with_backoff(throw=throw, **{kwarg_name: 1234})
+
+    example_task.push_request(
+        retries=2,
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+    )
+
+    try:
+        with pytest.raises(
+            TypeError, match="Calling retry_with_backoff makes no sense with eta or countdown arguments"
+        ):
+            example_task()
+    finally:
+        example_task.pop_request()
+
+    assert not super_send.mock_calls
+
+
+@pytest.mark.parametrize("throw", (False, True))
+def test_retry_with_backoff_retry_backoff_not_set(
+    celery_app,
+    notify_celery,
+    throw,
+    mocker,
+):
+    super_send = mocker.patch("celery.Celery.send_task", autospec=True)
+
+    @notify_celery.task(
+        bind=True,
+        name=uuid.uuid4(),
+        max_retries=4,
+        base=notify_celery.task_cls,
+    )
+    def example_task(self):
+        self.retry_with_backoff(throw=throw)
+
+    example_task.push_request(
+        retries=1,
+        called_directly=False,
+        delivery_info={"routing_key": "test-queue"},
+        id=1234,
+    )
+
+    try:
+        with pytest.raises(TypeError, match="Calling retry_with_backoff makes no sense with retry_backoff unset"):
+            example_task()
+    finally:
+        example_task.pop_request()
+
+    assert not super_send.mock_calls
