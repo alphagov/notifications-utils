@@ -13,8 +13,7 @@ from .data import (
     UK,
     UK_ISLANDS,
     WELSH_NAMES,
-    Postage,
-    PostageZoneType,
+    PostageZone,
 )
 
 
@@ -83,12 +82,12 @@ class Country:
         return self.canonical_name == other.canonical_name
 
     @property
-    def postage_zone(self) -> PostageZoneType:
+    def postage_zone(self) -> PostageZone:
         if self.canonical_name == UK:
-            return Postage.UK
+            return PostageZone.UK
         if self.canonical_name in ROYAL_MAIL_EUROPEAN:
-            return Postage.EUROPE
-        return Postage.REST_OF_WORLD
+            return PostageZone.EUROPE
+        return PostageZone.REST_OF_WORLD
 
 
 class CountryNotFoundError(KeyError):

@@ -86,8 +86,8 @@ PostageLiteral = Literal[
 
 PostageType = Postage | PostageLiteral
 
-PostageZoneType = Literal[
-    Postage.UK,
-    Postage.EUROPE,
-    Postage.REST_OF_WORLD,
-]
+
+class PostageZone(StrEnum):
+    UK = "united-kingdom"
+    EUROPE = "europe"
+    REST_OF_WORLD = "rest-of-world"
