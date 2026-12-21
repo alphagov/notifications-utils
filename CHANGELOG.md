@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 137.0.0
+
+* `PostalAddress.postage` is now `PostalAddress.postage_zone` to reflect that it returns the names of geographical areas, not the postage class of a letter
+
 ## 136.0.0
 
 * Removed eventlet support and dependency, along with `gunicorn.eventlet` module.
