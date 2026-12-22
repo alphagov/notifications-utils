@@ -1,6 +1,6 @@
 import json
 import os
-from enum import StrEnum
+from enum import StrEnum, auto
 from typing import Any, Literal
 
 
@@ -67,10 +67,10 @@ ROYAL_MAIL_EUROPEAN = _load_data("europe.txt")
 
 
 class Postage(StrEnum):
-    FIRST = "first"
-    SECOND = "second"
-    ECONOMY = "economy"
-    EUROPE = "europe"
+    FIRST = auto()
+    SECOND = auto()
+    ECONOMY = auto()
+    EUROPE = auto()
     REST_OF_WORLD = "rest-of-world"
 
 
