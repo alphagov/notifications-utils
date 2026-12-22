@@ -198,6 +198,8 @@ class NotifyTask(Task):
                     "missed_eta_by": self.missed_eta_by,
                     # avoid name collision with LogRecord's own `process` attribute
                     "process_": getpid(),
+                    # countdown and eta are merged to a common field in Retry exceptions
+                    "new_retry_when": getattr(exc, "when", None),
                 },
             )
 
