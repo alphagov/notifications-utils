@@ -574,11 +574,11 @@ def test_send_task_injects_global_request_id_into_headers(
     notify_celery,
     mocker,
 ):
-    super_apply = mocker.patch("celery.Celery.send_task")
+    super_send = mocker.patch("celery.Celery.send_task")
     g.request_id = "1234"
     notify_celery.send_task("some-task")
 
-    super_apply.assert_called_with(
+    super_send.assert_called_with(
         "some-task",  # name
         None,  # args
         None,  # kwargs
@@ -590,12 +590,12 @@ def test_send_task_injects_request_id_with_existing_headers(
     notify_celery,
     mocker,
 ):
-    super_apply = mocker.patch("celery.Celery.send_task")
+    super_send = mocker.patch("celery.Celery.send_task")
     g.request_id = "1234"
 
     notify_celery.send_task("some-task", None, None, headers={"something": "else"})  # args  # kwargs  # other kwargs
 
-    super_apply.assert_called_with(
+    super_send.assert_called_with(
         "some-task",  # name
         None,  # args
         None,  # kwargs
@@ -607,7 +607,7 @@ def test_send_task_injects_request_id_with_none_headers(
     notify_celery,
     mocker,
 ):
-    super_apply = mocker.patch("celery.Celery.send_task")
+    super_send = mocker.patch("celery.Celery.send_task")
     g.request_id = "1234"
 
     notify_celery.send_task(
@@ -617,7 +617,7 @@ def test_send_task_injects_request_id_with_none_headers(
         headers=None,  # other kwargs (task retry set headers to "None")
     )
 
-    super_apply.assert_called_with(
+    super_send.assert_called_with(
         "some-task",  # name
         None,  # args
         None,  # kwargs
@@ -630,14 +630,14 @@ def test_send_task_injects_id_from_request(
     celery_app,
     mocker,
 ):
-    super_apply = mocker.patch("celery.Celery.send_task")
+    super_send = mocker.patch("celery.Celery.send_task")
     request_id_header = celery_app.config["NOTIFY_TRACE_ID_HEADER"]
     request_headers = {request_id_header: "1234"}
 
     with celery_app.test_request_context(headers=request_headers):
         notify_celery.send_task("some-task")
 
-    super_apply.assert_called_with(
+    super_send.assert_called_with(
         "some-task",  # name
         None,  # args
         None,  # kwargs
@@ -785,7 +785,10 @@ def test_retrying_automatically_inherits_message_group_id_if_enabled(
         message_group_id_retrying_task()
 
     assert super_send.mock_calls == [
-        (mocker.ANY, AnySupersetOf({"MessageGroupId": "9876"})),
+        (
+            mocker.ANY,
+            AnySupersetOf({"MessageGroupId": "9876", "headers": AnySupersetOf({"notify_message_group_id": "9876"})}),
+        ),
     ]
 
 
@@ -854,5 +857,8 @@ def test_retrying_automatically_inherits_message_group_id_if_not_throwing(
     message_group_id_retrying_task(retry_kwargs={"throw": False})
 
     assert super_send.mock_calls == [
-        (mocker.ANY, AnySupersetOf({"MessageGroupId": "9876"})),
+        (
+            mocker.ANY,
+            AnySupersetOf({"MessageGroupId": "9876", "headers": AnySupersetOf({"notify_message_group_id": "9876"})}),
+        ),
     ]
