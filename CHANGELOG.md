@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 136.0.1
+
+* `PhoneNumber`: parse international numbers without a leading `+` or `00` (eg Norwegian `4791234567`) when they're a possible length for a UK number but not a valid one. Previously these raised `InvalidPhoneError` on instantiation.
+
 ## 136.0.0
 
 * Removed eventlet support and dependency, along with `gunicorn.eventlet` module.

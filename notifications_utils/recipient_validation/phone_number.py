@@ -177,8 +177,18 @@ class PhoneNumber:
             # For example UK numbers cannot start "06" as that hasn't been assigned to a purpose by ofcom
             if self.is_tv_number(number):
                 return number
-            else:
-                raise InvalidPhoneError(code=InvalidPhoneError.Codes.INVALID_NUMBER)
+
+            # the number might be a possible length for a UK number but not a valid one, eg "4791234567" is a
+            # Norwegian number with the + stripped off. Only reinterpret it if it's a valid international number.
+            forced_international_number = self._validate_forced_international_number(phone_number)
+            if (
+                forced_international_number
+                and phonenumbers.is_valid_number(forced_international_number)
+                and self._is_allowed_phone_number_type(forced_international_number)
+            ):
+                return forced_international_number
+
+            raise InvalidPhoneError(code=InvalidPhoneError.Codes.INVALID_NUMBER)
 
         return number
 
