@@ -5,4 +5,4 @@
 # - `make version-minor` for new features
 # - `make version-patch` for bug fixes
 
-__version__ = "136.0.0"  # 1f1fa88a4f11433c9d65deb225fc008c
+__version__ = "136.0.1"  # b447ba7cb4e488c5be673ecc2e613e195f31ccef
