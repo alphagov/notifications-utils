@@ -18,6 +18,7 @@ from notifications_utils.countries.data import (
     UK_ISLANDS,
     WELSH_NAMES,
     Postage,
+    PostageZone,
 )
 
 from .country_synonyms import ALL as ALL_SYNONYMS
@@ -36,9 +37,11 @@ def test_constants():
         ("Jethou", UK),
         ("Sark", UK),
     ]
-    assert Postage.EUROPE == "europe"
-    assert Postage.REST_OF_WORLD == "rest-of-world"
-    assert Postage.UK == "united-kingdom"
+    assert Postage.EUROPE == PostageZone.EUROPE == "europe"
+    assert Postage.REST_OF_WORLD == PostageZone.REST_OF_WORLD == "rest-of-world"
+    assert PostageZone.UK == "united-kingdom"
+    with pytest.raises(AttributeError):
+        Postage.UK  # noqa: B018
 
 
 @pytest.mark.parametrize("synonym, canonical", ADDITIONAL_SYNONYMS)

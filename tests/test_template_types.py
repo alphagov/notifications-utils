@@ -961,6 +961,27 @@ def test_letter_template_shows_welsh_subject_and_content_if_language_set_to_wels
     assert template.content == "Yn gwych"
 
 
+@pytest.mark.parametrize(
+    "template_class",
+    (
+        LetterPrintTemplate,
+        LetterPreviewTemplate,
+    ),
+)
+def test_letter_template_rejects_unknown_language(template_class):
+    with pytest.raises(ValueError) as e:
+        template_class(
+            {
+                "content": "Très bien",
+                "subject": "Comment ça va?",
+                "template_type": "letter",
+            },
+            language="french",
+        )
+
+    assert str(e.value) == "'french' is not a valid BaseLetterTemplate.Language"
+
+
 def test_letter_template_detects_all_placeholders_in_both_english_and_welsh_subject_and_content():
     template = LetterPreviewTemplate(
         {

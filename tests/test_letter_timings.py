@@ -322,8 +322,9 @@ def test_get_estimated_delivery_date_for_letter(
 
 
 def test_letter_timings_only_accept_real_postage_values():
-    with pytest.raises(KeyError):
+    with pytest.raises(ValueError) as e:
         LetterTimings(datetime.now(UTC).isoformat(), postage="foo")
+    assert str(e.value) == "'foo' is not a valid Postage"
 
 
 @pytest.mark.parametrize("status", ["sending", "pending"])
