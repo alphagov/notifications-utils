@@ -3,20 +3,20 @@ from json import JSONEncoder
 from typing import Any, Protocol
 
 from flask.json.provider import DefaultJSONProvider as flask_DefaultJSONProvider
+from notifications_python_client.types import StrictJsonType
+
+__all__ = [
+    "StrictJsonType",
+    "RelaxedJsonType",
+    "StrictJsonTopLevelType",
+    "JSONNormalizingProtocol",
+    "RelaxedContainerJSONEncodingMixin",
+    "RelaxedContainerJSONEncoder",
+    "RelaxedContainerJSONEncoder",
+]
+
 
 type RelaxedJsonType = None | bool | int | float | str | Sequence["RelaxedJsonType"] | Mapping[str, "RelaxedJsonType"]
-
-
-type StrictJsonType = (
-    None
-    | bool
-    | int
-    | float
-    | str
-    | list["StrictJsonType"]
-    | tuple["StrictJsonType", ...]
-    | dict[str, "StrictJsonType"]
-)
 
 
 type StrictJsonTopLevelType = None | bool | int | float | str | list[Any] | tuple[Any, ...] | dict[str, Any]
