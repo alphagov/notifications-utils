@@ -31,6 +31,9 @@ valid_international_phone_numbers = [
     "+7 (8) (495) 123-45-67",  # russia
     "007 (8) (495) 123-45-67",  # russia
     "784951234567",  # Russia but without a + or 00 so it looks like it could be a uk phone number
+    "4791234567",  # Norway without a + or 00 - a possible (but invalid) length for a uk phone number
+    "+47 912 34 567",  # Norway with a + prefix
+    "0047 912 34 567",  # Norway with a 00 prefix
     "1-202-555-0104",  # USA
     "1‑202–555—010−4",  # USA with non-breaking hyphen, en dash, em dash, minus sign
     "+12025550104",  # USA
@@ -463,6 +466,20 @@ class TestPhoneNumberClass:
     def test_rejects_invalid_international_phone_numbers(self, phone_number, error_message):
         with pytest.raises(InvalidPhoneError):
             PhoneNumber(phone_number)
+
+    def test_parses_international_number_without_plus_that_is_possible_but_invalid_uk_number(self):
+        # 10 digits is a possible length for a UK number, but UK numbers can't start with 4
+        number = PhoneNumber("4791234567")
+
+        assert number.number.country_code == 47
+        assert number.number.national_number == 91234567
+        assert number.is_uk_phone_number() is False
+
+        with pytest.raises(InvalidPhoneError) as e:
+            number.validate(allow_international_number=False)
+        assert e.value.code == InvalidPhoneError.Codes.NOT_A_UK_MOBILE
+
+        number.validate(allow_international_number=True)
 
     @pytest.mark.parametrize("phone_number", valid_uk_mobile_phone_numbers)
     def test_allows_valid_uk_mobile_phone_numbers(self, phone_number):
