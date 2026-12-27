@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 136.1.0
+
+* letter pdf body template: enable autoescape for logo img element - this is a temporary fix until we're confident we can globally enable autoescape for letter templates
+
 ## 136.0.0
 
 * Removed eventlet support and dependency, along with `gunicorn.eventlet` module.
