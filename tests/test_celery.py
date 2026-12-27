@@ -954,12 +954,16 @@ def test_retry_with_backoff(
 
 
 @pytest.mark.parametrize("throw", (False, True))
-@pytest.mark.parametrize("kwarg_name", ("countdown", "eta"))
+@pytest.mark.parametrize("kwarg_key,kwarg_value", (
+    ("countdown", 99),
+    ("eta", "2025-06-06T12:34:56.1234Z"),
+))
 def test_retry_with_backoff_countdown_bad_arg(
     celery_app,
     notify_celery,
     throw,
-    kwarg_name,
+    kwarg_key,
+    kwarg_value,
     mocker,
 ):
     super_send = mocker.patch("celery.Celery.send_task", autospec=True)
@@ -974,7 +978,7 @@ def test_retry_with_backoff_countdown_bad_arg(
         base=notify_celery.task_cls,
     )
     def example_task(self):
-        self.retry_with_backoff(throw=throw, **{kwarg_name: 1234})
+        self.retry_with_backoff(throw=throw, **{kwarg_key: kwarg_value})
 
     example_task.push_request(
         retries=2,
@@ -984,9 +988,7 @@ def test_retry_with_backoff_countdown_bad_arg(
     )
 
     try:
-        with pytest.raises(
-            TypeError, match="Calling retry_with_backoff makes no sense with eta or countdown arguments"
-        ):
+        with pytest.raises(celery_Retry) if throw else nullcontext():
             example_task()
     finally:
         example_task.pop_request()

@@ -126,22 +126,19 @@ class NotifyTask(Task):
         Performs a retry using the same mechanism usually only exposed by celery.app.autoretry, driven
         by the same `retry_backoff`, `retry_backoff_max`, and `retry_jitter` task options.
         """
-        if kwargs.get("eta") or kwargs.get("countdown"):
-            raise TypeError("Calling retry_with_backoff makes no sense with eta or countdown arguments")
+        if (retry_backoff := getattr(self, "retry_backoff", None)) and not (
+            kwargs.get("eta") or kwargs.get("countdown")
+        ):
+            # defaults matching those used in celery.app.autoretry
+            retry_backoff_max = getattr(self, "retry_backoff_max", 600)
+            retry_jitter = getattr(self, "retry_jitter", True)
 
-        if not (retry_backoff := getattr(self, "retry_backoff", None)):
-            raise TypeError("Calling retry_with_backoff makes no sense with retry_backoff unset")
-
-        # defaults matching those used in celery.app.autoretry
-        retry_backoff_max = getattr(self, "retry_backoff_max", 600)
-        retry_jitter = getattr(self, "retry_jitter", True)
-
-        kwargs["countdown"] = get_exponential_backoff_interval(
-            factor=int(max(1.0, retry_backoff)),
-            retries=self.request.retries,
-            maximum=retry_backoff_max,
-            full_jitter=retry_jitter,
-        )
+            kwargs["countdown"] = get_exponential_backoff_interval(
+                factor=int(max(1.0, retry_backoff)),
+                retries=self.request.retries,
+                maximum=retry_backoff_max,
+                full_jitter=retry_jitter,
+            )
 
         return self.retry(**kwargs)
 
