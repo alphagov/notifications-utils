@@ -1,7 +1,11 @@
+import re
+
 from cryptography.fernet import Fernet, InvalidToken
 from itsdangerous import SignatureExpired, URLSafeTimedSerializer
 
 from notifications_utils.formatters import url_encode_full_stops
+
+disallowed_characters_re: re.Pattern = re.compile(r"[^\w.-]", flags=re.ASCII)
 
 
 def generate_token(payload, secret, salt, encryption_secret=None):
