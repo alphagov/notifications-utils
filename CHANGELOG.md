@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 136.2.0
+
+* url_safe_token: add `disallowed_characters_re` regex to assist in pre-validation of tokens
+
 ## 136.1.0
 
 * letter pdf body template: enable autoescape for logo img element - this is a temporary fix until we're confident we can globally enable autoescape for letter templates
