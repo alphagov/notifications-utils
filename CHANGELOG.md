@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 136.3.0
+
+* Globally enable autoescape for rendering email, text message and letter templates
+
 ## 136.2.0
 
 * url_safe_token: add `disallowed_characters_re` regex to assist in pre-validation of tokens

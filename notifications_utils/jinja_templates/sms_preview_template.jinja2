@@ -5,9 +5,9 @@
 {% endif %}
 {% if show_recipient %}
   <p class="sms-message-recipient">
-    To: {{ recipient }}
+    To: {{ recipient|safe }}
   </p>
 {% endif %}
 <div class="sms-message-wrapper" dir="auto">
-  {{ body }}
+  {{ body|safe }}
 </div>
