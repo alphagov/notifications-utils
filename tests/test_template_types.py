@@ -612,6 +612,34 @@ def test_sms_message_preview_hides_sender_by_default():
     assert SMSPreviewTemplate({"content": "foo", "template_type": "sms"}).show_sender is False
 
 
+@pytest.mark.parametrize(
+    "show_recipient",
+    (
+        True,
+        pytest.param(False, marks=pytest.mark.xfail(raises=AssertionError)),
+    ),
+)
+@pytest.mark.parametrize(
+    "phone_number, expected_rendered",
+    (
+        ("07900900123", "07900900123"),
+        ("<nasty>", "&lt;nasty&gt;"),
+    ),
+)
+def test_sms_message_preview_shows_recipient(
+    show_recipient,
+    phone_number,
+    expected_rendered,
+):
+    template = SMSPreviewTemplate(
+        {"content": "foo", "template_type": "sms"},
+        sender="GOVUK",
+        show_recipient=show_recipient,
+        values={"phone_number": phone_number},
+    )
+    assert expected_rendered in str(template)
+
+
 @mock.patch("notifications_utils.template.SanitiseSMS.encode", return_value="downgraded")
 @pytest.mark.parametrize(
     "template_class, extra_args, expected_call",
