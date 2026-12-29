@@ -62,6 +62,7 @@ template_env = Environment(
         )
     ),
     undefined=StrictUndefined,
+    autoescape=True,
 )
 
 
