@@ -5,7 +5,9 @@ from itsdangerous import SignatureExpired, URLSafeTimedSerializer
 
 from notifications_utils.formatters import url_encode_full_stops
 
-disallowed_characters_re: re.Pattern = re.compile(r"[^\w.-]", flags=re.ASCII)
+# this is generous - the outermost wrapper may be either fernet or URLSafeTimedSerializer's, so
+# we need to allow both . and =
+disallowed_characters_re: re.Pattern = re.compile(r"[^\w.=-]", flags=re.ASCII)
 
 
 def generate_token(payload, secret, salt, encryption_secret=None):
