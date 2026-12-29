@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 136.4.0
+
+* `url_safe_token.disallowed_characters_re`: allow equals characters
+
 ## 136.3.0
 
 * Globally enable autoescape for rendering email, text message and letter templates
