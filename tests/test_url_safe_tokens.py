@@ -85,7 +85,7 @@ def test_return_none_when_token_is_expired():
         ("?&yes!", True),
         ("", False),
         ("asdf1234...ASDF-_", False),
-        ("12", False),
+        ("12=", False),
         (".", False),
     ),
 )
